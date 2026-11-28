@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Dashboard — CampusFind</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .dashboard-container { max-width: 1000px; margin: 40px auto; padding: 0 20px; font-family: 'Inter', sans-serif; }
+    .stats-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 30px; }
+    .stat-box { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px 15px; text-align: left; }
+    .stat-box h2 { font-size: 1.8rem; color: #0f172a; margin: 0 0 5px 0; }
+    .stat-box p { color: #64748b; font-size: 0.9rem; margin: 0; }
+    .section-title { font-size: 1.4rem; color: #0f172a; margin: 40px 0 20px 0; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+    .section-title.matches { color: #d97706; border-bottom-color: #fcd34d; }
+    .filter-tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+    .tab-btn { padding: 8px 20px; border-radius: 20px; border: 1px solid #e2e8f0; background: white; color: #64748b; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: 0.2s; }
+    .tab-btn.active { background: #2563eb; color: white; border-color: #2563eb; }
+    .alert-banner { background: #fee2e2; border: 1px solid #f87171; color: #991b1b; padding: 20px; border-radius: 12px; margin-bottom: 30px; display: none; animation: pulseAlert 2s infinite; }
+    @keyframes pulseAlert { 0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); } 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); } }
+    .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+    .item-card { background: white; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 10px rgba(0,0,0,0.02); }
+    .item-card.match-card { border-color: #fcd34d; background: #fffbeb; }
+    .item-image-placeholder { height: 160px; background: #f1f5f9; display: flex; justify-content: center; align-items: center; color: #94a3b8; font-size: 0.9rem; text-align: center; padding: 10px;}
+    .item-content { padding: 15px; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; margin-bottom: 10px; }
+    .badge-lost { background: #fee2e2; color: #dc2626; }
+    .badge-found { background: #dcfce7; color: #16a34a; }
+    .badge-pending { background: #e0f2fe; color: #0369a1; }
+    .badge-match { background: #fef3c7; color: #d97706; border: 1px solid #fcd34d;}
+    .item-title { font-size: 1.1rem; color: #0f172a; margin: 0 0 5px 0; }
+    .item-detail { font-size: 0.85rem; color: #64748b; margin: 0 0 5px 0; }
+    .actions { display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap; }
+    .btn-sm { flex: 1; padding: 8px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; border: none; text-align: center; }
+    .btn-view { background: #e0f2fe; color: #0369a1; }
+    .btn-delete { background: #fee2e2; color: #dc2626; }
+    .btn-claim { background: #fef3c7; color: #d97706; border: 1px solid #fcd34d; }
+    .btn-match { background: #16a34a; color: white; }
+    .btn-approve { background: #16a34a; color: white; }
+    .btn-reject { background: #dc2626; color: white; }
+    .btn-disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 1000; justify-content: center; align-items: center; flex-direction: column; }
+    .modal img { max-width: 95%; max-height: 90vh; border-radius: 10px; object-fit: contain; }
+    .close-modal { position: absolute; top: 20px; right: 30px; color: white; font-size: 50px; cursor: pointer; }
+    .empty-text { color: #64748b; font-style: italic; margin-bottom: 20px;}
+        @media (max-width: 768px) {
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .dashboard-container { padding: 0 15px; margin: 20px auto; }
+    }
+    @media (max-width: 480px) {
+      .stats-row { grid-template-columns: 1fr; }
+      .filter-tabs { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body style="background: #f8fafc;">
+
+  <header>
+    <div class="container navbar">
+      <a href="index.html" class="logo"><span class="logo-icon">🔍</span> CampusFind</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="items.html">All Items</a>
+        <a href="report.html">Report Item</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="#" class="btn btn-outline" style="color:#dc2626; border-color:#dc2626;" id="logoutBtn">Logout</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="dashboard-container">
+    <div class="stats-row">
+      <div class="stat-box"><h2 id="statTotal">0</h2><p>My Posts</p></div>
+      <div class="stat-box"><h2 id="statLost">0</h2><p>Lost</p></div>
+      <div class="stat-box"><h2 id="statFound">0</h2><p>Found</p></div>
+      <div class="stat-box"><h2 id="statOpen">0</h2><p>Still open</p></div>
+      <div class="stat-box"><h2 id="statResolved">0</h2><p>Resolved</p></div>
+    </div>
+
+    <div class="alert-banner" id="alertBanner">
+      <h3>🔔 Action Needed!</h3>
+      <div id="alertContainer"></div>
+    </div>
+
+    <h2 class="section-title matches">🔔 Potential AI Matches (Private)</h2>
+    <div class="items-grid" id="matchesGrid">
+      <p class="empty-text">Checking for matches...</p>
+    </div>
+
+    <h2 class="section-title">My Reported Items</h2>
+    <div class="filter-tabs">
+      <button class="tab-btn active" onclick="filterItems('all')">All</button>
+      <button class="tab-btn" onclick="filterItems('open')">Open</button>
+      <button class="tab-btn" onclick="filterItems('resolved')">Resolved</button>
+    </div>
+    <div class="items-grid" id="myItemsGrid">
+      <p class="empty-text">Loading your items...</p>
+    </div>
+
+    <h2 class="section-title">Items I Requested / Claimed</h2>
+    <div class="items-grid" id="claimsGrid">
+      <p class="empty-text">Loading claims...</p>
+    </div>
+  </div>
+
+  <div class="modal" id="imageModal">
+    <span class="close-modal" onclick="document.getElementById('imageModal').style.display='none'">&times;</span>
+    <img id="modalImage" src="" alt="Item Photo">
+  </div>
+
+   <script>
+    const token = localStorage.getItem('token');
+    const studentId = localStorage.getItem('studentId');
+
+    if (!token || !studentId) window.location.href = 'login.html';
+
+    document.getElementById('logoutBtn').addEventListener('click', function(e) {
+      e.preventDefault();
+      localStorage.clear();
+      window.location.href = 'login.html';
+    });
+
+    let allMyItemsData = []; 
+
+    // --- NEW FUNCTION: Calculate Match Percentage ---
+    function calculateMatchPercentage(item1, item2) {
+      let score = 0;
+      // Category match (Highest weight)
+      if (item1.category.toLowerCase() === item2.category.toLowerCase()) score += 40;
+      // Color match
+      if (item1.color && item2.color && item1.color.toLowerCase() === item2.color.toLowerCase()) score += 20;
+      // Building match
+      if (item1.building.toLowerCase() === item2.building.toLowerCase()) score += 20;
+      // Date match
+      if (new Date(item1.date).toDateString() === new Date(item2.date).toDateString()) score += 20;
+
+      // Give it a base score of 45 if categories match, otherwise 0
+      let finalScore = score > 0 ? Math.max(score, 45) : 0;
+      
+      // Cap at 99% so it feels like AI
+      return Math.min(finalScore, 99); 
+    }
+
+    async function loadDashboard() {
+      try {
+        const itemsRes = await fetch(`/api/items/my-items/${studentId}`);
+        const myItems = await itemsRes.json();
+
+        const openRes = await fetch(`/api/items`);
+        const openItems = await openRes.json();
+
+        document.getElementById('statTotal').textContent = myItems.length;
+        document.getElementById('statLost').textContent = myItems.filter(i => i.type === 'lost').length;
+        document.getElementById('statFound').textContent = myItems.filter(i => i.type === 'found').length;
+        document.getElementById('statOpen').textContent = myItems.filter(i => i.status === 'open').length;
+        document.getElementById('statResolved').textContent = myItems.filter(i => i.status === 'claimed' || i.status === 'resolved').length;
+
+        const pendingClaims = myItems.filter(i => i.status === 'pending' && i.claimRequestedBy);
+        if (pendingClaims.length > 0) {
+          document.getElementById('alertBanner').style.display = 'block';
+          document.getElementById('alertContainer').innerHTML = pendingClaims.map(item => `
+            <div style="margin-bottom: 15px; border-bottom: 1px solid #fca5a5; padding-bottom: 10px;">
+              <p><strong>${item.claimRequestedBy}</strong> claims they own your item: <strong>"${item.title}"</strong>.</p>
+              <div class="actions" style="margin-top: 10px;">
+                <button class="btn-sm btn-approve" onclick="handleApproval('${item._id}', 'approve')">Approve Claim</button>
+                <button class="btn-sm btn-reject" onclick="handleApproval('${item._id}', 'reject')">Reject Claim</button>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          document.getElementById('alertBanner').style.display = 'none';
+        }
+
+        const matchesGrid = document.getElementById('matchesGrid');
+        let matches = [];
+        
+        myItems.forEach(myItem => {
+          if (myItem.status !== 'open') return;
+          
+          openItems.forEach(otherItem => {
+            if (myItem.type !== otherItem.type && 
+                myItem.category === otherItem.category && 
+                myItem.reportedBy !== otherItem.reportedBy) {
+              if (!matches.find(m => m._id === otherItem._id)) {
+                // Calculate the AI percentage here!
+                const matchPercentage = calculateMatchPercentage(myItem, otherItem);
+
+                matches.push({ 
+                  ...otherItem, 
+                  isMatchFor: myItem.title, 
+                  matchMyId: myItem._id, 
+                  photoItemId: myItem.type === 'found' ? myItem._id : otherItem._id, 
+                  photoHasPhoto: myItem.type === 'found' ? myItem.hasPhoto : otherItem.hasPhoto, 
+                  matchApproved: myItem.type === 'found' ? myItem.matchApproved : otherItem.matchApproved, 
+                  iAmFoundReporter: myItem.type === 'found', 
+                  foundItemId: myItem.type === 'found' ? myItem._id : otherItem._id,
+                  matchPercentage: matchPercentage // Added to the item data
+                });
+              }
+            }
+          });
+        });
+
+        // Sort matches by highest percentage first
+        matches.sort((a, b) => b.matchPercentage - a.matchPercentage);
+
+        if (matches.length === 0) {
+          matchesGrid.innerHTML = '<p class="empty-text">No AI matches found yet.</p>';
+        } else {
+          matchesGrid.innerHTML = matches.map(item => {
+            let matchButton = '';
+            if (item.iAmFoundReporter) {
+              matchButton = item.matchApproved
+                ? `<button class="btn-sm btn-disabled" disabled>Match Confirmed</button>`
+                : `<button class="btn-sm btn-match" onclick="confirmMatch('${item.foundItemId}')">Confirm Match</button>`;
+            } else {
+              matchButton = item.matchApproved
+                ? `<button class="btn-sm btn-claim" onclick="requestClaim('${item.foundItemId}')">Claim Item</button>`
+                : `<button class="btn-sm btn-disabled" disabled>Waiting for Found Person</button>`;
+            }
+            const photoAllowed = item.iAmFoundReporter || item.matchApproved;
+            const photoId = item.photoItemId;
+
+            // Color code the percentage: Green for high, Yellow for medium
+            const badgeColor = item.matchPercentage > 70 ? '#16a34a' : '#d97706';
+
+            return `
+            <div class="item-card match-card" style="border: 2px solid #fcd34d;">
+              ${item.photoHasPhoto && photoAllowed
+                ? `<img src="/api/items/${photoId}/photo?requester=${encodeURIComponent(studentId)}" style="width:100%; height:160px; object-fit:cover; cursor:pointer;" onclick="viewPhoto('${photoId}')" onerror="this.style.display='none'">`
+                : `<div class="item-image-placeholder" style="background:#fef3c7; color:#d97706;">${item.photoHasPhoto ? 'Photo hidden until confirmed' : 'No Photo'}</div>`
+              }
+              <div class="item-content">
+                <div>
+                  <!-- THIS IS THE NEW PERCENTAGE BADGE -->
+                  <span class="badge" style="background: ${badgeColor}; color: white; border: none; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+                    🤖 ${item.matchPercentage}% MATCH
+                  </span>
+                  <h3 class="item-title" style="margin-top: 8px;">${item.title}</h3>
+                  <p class="item-detail">Matches your: <strong>${item.isMatchFor}</strong></p>
+                  <p class="item-detail">📍 ${item.building}, Room ${item.room}</p>
+                </div>
+                <div class="actions">
+                  ${item.photoHasPhoto && photoAllowed ? `<button class="btn-sm btn-view" onclick="viewPhoto('${photoId}')">View Photo</button>` : ''}
+                  ${matchButton}
+                </div>
+              </div>
+            </div>
+          `}).join('');
+        }
+
+        allMyItemsData = myItems;
+        renderMyGrid('all');
+
+        const claimsGrid = document.getElementById('claimsGrid');
+        const myClaims = openItems.filter(i => i.claimRequestedBy === studentId || (i.status === 'claimed' && i.claimRequestedBy === studentId));
+        
+        if (myClaims.length === 0) {
+          claimsGrid.innerHTML = '<p class="empty-text">You have not requested any items.</p>';
+        } else {
+          claimsGrid.innerHTML = myClaims.map(item => `
+            <div class="item-card">
+              ${item.hasPhoto 
+                ? `<img src="/api/items/${item._id}/photo?requester=${studentId}" style="width:100%; height:160px; object-fit:cover; cursor:pointer;" onclick="viewPhoto('${item._id}')" onerror="this.style.display='none'">` 
+                : `<div class="item-image-placeholder">No Photo</div>`
+              }
+              <div class="item-content">
+                <div>
+                  <span class="badge badge-pending">${item.status.toUpperCase()}</span>
+                  <h3 class="item-title">${item.title}</h3>
+                  <p class="item-detail">Reporter: ${item.reportedBy}</p>
+                </div>
+                <div class="actions">
+                  ${item.hasPhoto ? `<button class="btn-sm btn-view" onclick="viewPhoto('${item._id}')">View Photo</button>` : ''}
+                </div>
+              </div>
+            </div>
+          `).join('');
+        }
+
+      } catch (error) {
+        console.error("Dashboard Load Error:", error);
+        document.getElementById('matchesGrid').innerHTML = '<p class="empty-text" style="color:red;">Failed to load data. Is server running?</p>';
+        document.getElementById('myItemsGrid').innerHTML = '<p class="empty-text" style="color:red;">Failed to load data.</p>';
+      }
+    }
+
+    function renderMyGrid(filter) {
+      const grid = document.getElementById('myItemsGrid');
+      let filtered = allMyItemsData;
+      if (filter === 'open') filtered = allMyItemsData.filter(i => i.status === 'open');
+      if (filter === 'resolved') filtered = allMyItemsData.filter(i => i.status === 'claimed' || i.status === 'resolved');
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<p class="empty-text">No items found for this filter.</p>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => `
+        <div class="item-card">
+          ${item.hasPhoto 
+            ? `<img src="/api/items/${item._id}/photo?requester=${studentId}" style="width:100%; height:160px; object-fit:cover; cursor:pointer;" onclick="viewPhoto('${item._id}')" onerror="this.style.display='none'">` 
+            : `<div class="item-image-placeholder">No Photo</div>`
+          }
+          <div class="item-content">
+            <div>
+              <span class="badge ${item.type === 'lost' ? 'badge-lost' : 'badge-found'}">${item.type.toUpperCase()}</span>
+              <h3 class="item-title">${item.title}</h3>
+              <p class="item-detail">📍 ${item.building}, Room ${item.room}</p>
+              <p class="item-detail">Status: <strong>${item.status.toUpperCase()}</strong></p>
+            </div>
+            <div class="actions">
+              ${item.hasPhoto ? `<button class="btn-sm btn-view" onclick="viewPhoto('${item._id}')">View Photo</button>` : ''}
+              ${item.status === 'open' ? `<button class="btn-sm btn-delete" onclick="deleteItem('${item._id}')">Delete</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function filterItems(type) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      event.target.classList.add('active');
+      renderMyGrid(type);
+    }
+
+    async function confirmMatch(id) {
+      if (!confirm('Are you sure this is the correct item? This will grant the lost person permission to claim it.')) return;
+      const response = await fetch(`/api/items/${id}/confirm-match`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId })
+      });
+      const data = await response.json();
+      if (!response.ok) return alert(data.message);
+      alert('Match confirmed!');
+      loadDashboard();
+    }
+
+    async function requestClaim(id) {
+      if (!confirm('Request this item?')) return;
+      const res = await fetch(`/api/items/${id}/claim`, {
+        method: 'PUT', 
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requester: studentId })
+      });
+      const data = await res.json();
+      if(res.ok) {
+        alert('Request sent! Waiting for approval.');
+        loadDashboard();
+      } else alert(data.message); 
+    }
+
+    async function handleApproval(id, action) {
+      if (!confirm(`Are you sure you want to ${action} this claim?`)) return;
+      await fetch(`/api/items/${id}/${action}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' } });
+      alert(`Claim ${action}d!`);
+      loadDashboard();
+    }
+
+    async function deleteItem(id) {
+      if (!confirm('Delete this report?')) return;
+      await fetch(`/api/items/${id}`, { 
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId: studentId })
+      });
+      loadDashboard();
+    }
+
+    async function viewPhoto(id) {
+      const modal = document.getElementById('imageModal');
+      const img = document.getElementById('modalImage');
+      img.src = ''; modal.style.display = 'flex';
+      try {
+        const response = await fetch(`/api/items/${id}/photo?requester=${studentId}`);
+        if (response.ok) {
+          const blob = await response.blob();
+          img.src = URL.createObjectURL(blob);
+        } else {
+          const err = await response.json();
+          alert(err.message || 'Access denied.');
+          modal.style.display = 'none';
+        }
+      } catch (error) { alert('Failed to load photo.'); modal.style.display = 'none'; }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
